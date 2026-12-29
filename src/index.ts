@@ -9,7 +9,7 @@ import {
   sessionClearCookie,
   verifyOpenToken,
 } from './login';
-import type { Env } from './types';
+import type { Env } from './types';import { resolveCookie } from './passport';
 
 // The Durable Object holding advisory WebDAV state (locks + dead props).
 // Must be re-exported from the main bundle for the runtime to resolve the
@@ -201,7 +201,7 @@ const worker: ExportedHandler<Env> = {
       log('error', 'WebDAV server disabled: USERS is unset, empty, or malformed');
       return withSecurityHeaders(errorResponse('WebDAV server not configured', 500));
     }
-    if (!env.COOKIE) {
+    if (!env.COOKIE) env = { ...env, COOKIE: await resolveCookie(env) }; if (!env.COOKIE) {
       log('error', 'WebDAV server disabled: COOKIE is unset');
       return withSecurityHeaders(errorResponse('WebDAV server not configured', 500));
     }
