@@ -140,7 +140,7 @@ export async function resolveCookie(env: PassportEnv): Promise<string> {
   };
 
   let pcftoken = '';
-  for (const path of ['/login', '/main', '/']) {
+  for (const path of ['/wap/outlogin/login', '/wap/outlogin/emailRegister']) {
     const res = await call(`${BASE}${path}`);
     const html = await res.text();
     const m = /<script>var templateData = (.*?);<\/script>/.exec(html);
@@ -153,30 +153,30 @@ export async function resolveCookie(env: PassportEnv): Promise<string> {
   }
   if (!jar.has('csrfToken')) jar.set('csrfToken', pcftoken);
 
-  const pre = await json(await call(`${BASE}/passport/prelogin?` + new URLSearchParams({
-    app_id: '250528', from: 'pc', client: 'web', lang: 'en', pcftoken, username: env.TB_EMAIL,
-  })));
+  const pubPayload = await json(await call(`${BASE}/passport/getpubkey`)); const pubData = (pubPayload.data ?? {}) as Record<string, unknown>; const pp1 = String(pubData.pp1 ?? ''); const pp2 = String(pubData.pp2 ?? ''); if (!pp1 || !pp2) throw new Error('getpubkey: ' + JSON.stringify(pubPayload).slice(0, 200)); const publicKeyPem = await decryptPublicKey(pp1, pp2); const prePayload = await json(await call(`${BASE}/passport/prelogin`, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ client: 'web', pass_version: '2.8', clientfrom: 'h5', pcftoken, email: env.TB_EMAIL ?? '' }).toString() })); const pre = (prePayload.data ?? {}) as Record<string, unknown>;
+     
+  
   const seval = String(pre.seval ?? '');
   const random = String(pre.random ?? '');
   const timestamp = String(pre.timestamp ?? '');
   if (!seval || !random) throw new Error('TeraBox prelogin gave no seval/random');
 
-  const pub = await json(await call(`${BASE}/passport/getpubkey?` + new URLSearchParams({
-    app_id: '250528', from: 'pc', client: 'web', lang: 'en', pcftoken, seval,
-  })));
-  const pp1 = String(pub.pp1 ?? '');
-  const pp2 = String(pub.pp2 ?? '');
-  if (!pp1 || !pp2) throw new Error('TeraBox getpubkey gave no pp1/pp2');
-  const publicKeyPem = await decryptPublicKey(pp1, pp2);
+   
+     
+  
+   
+   
+   
+  
 
   const digest = md5Hex(env.TB_PASSWORD);
   const encPassword = rsaEncrypt(publicKeyPem, `${digest}${digest.length}`);
-  const prandBytes = new Uint8Array(16);
-  crypto.getRandomValues(prandBytes);
+  const prandDigest = await crypto.subtle.digest('SHA-1', new TextEncoder().encode(`web-${seval}-${encPassword}-${env.TB_EMAIL}-${jar.get('browserid') ?? 'None'}-${random}`)); const prand = hex(new Uint8Array(prandDigest));
+   
   const body = new URLSearchParams({
-    app_id: '250528', from: 'pc', client: 'web', lang: 'en', pcftoken,
-    username: env.TB_EMAIL, password: encPassword, seval, random, timestamp,
-    prand: hex(prandBytes), mode: '2',
+    client: 'web', pass_version: '2.8', clientfrom: 'h5', pcftoken,
+    email: env.TB_EMAIL ?? '', password: encPassword, seval, random, timestamp, mode: '1',
+    prand,
   });
   const loginRes = await call(`${BASE}/passport/login`, {
     method: 'POST',
@@ -184,7 +184,7 @@ export async function resolveCookie(env: PassportEnv): Promise<string> {
     body: body.toString(),
   });
   const loginData = await json(loginRes);
-  if (Number(loginData.errno ?? -1) !== 0) {
+  if (Number(loginData.code ?? loginData.errno ?? -1) !== 0) {
     throw new Error(`TeraBox passport login failed: errno=${String(loginData.errno)} ${String(loginData.errmsg ?? '')}`);
   }
   const ndus = jar.get('ndus');
