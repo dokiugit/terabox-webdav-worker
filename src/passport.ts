@@ -52,7 +52,7 @@ function parseRsaPublicKey(pem: string): { n: bigint; e: bigint; k: number } {
   const outer = readTlv(der, 0);
   const alg = readTlv(der, outer.start);
   const bits = readTlv(der, alg.next);
-  const seq = readTlv(der, bits.start + 1); // skip unused-bits byte
+  const seq = alg.tag === 0x02 ? outer : readTlv(der, bits.start + 1);
   const nTlv = readTlv(der, seq.start);
   const eTlv = readTlv(der, nTlv.next);
   const toBig = (t: { start: number; len: number }) => {
