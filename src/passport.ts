@@ -159,7 +159,7 @@ export async function resolveCookie(env: PassportEnv): Promise<string> {
   const seval = String(pre.seval ?? '');
   const random = String(pre.random ?? '');
   const timestamp = String(pre.timestamp ?? '');
-  if (!seval || !random) throw new Error('TeraBox prelogin gave no seval/random');
+  if (!seval || !random) throw new Error('prelogin pcftoken=' + (pcftoken ? 'yes' : 'no') + ' payload=' + JSON.stringify(prePayload).slice(0, 300));
 
    
      
