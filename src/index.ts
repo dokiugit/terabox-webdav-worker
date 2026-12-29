@@ -201,7 +201,7 @@ const worker: ExportedHandler<Env> = {
       log('error', 'WebDAV server disabled: USERS is unset, empty, or malformed');
       return withSecurityHeaders(errorResponse('WebDAV server not configured', 500));
     }
-    if (!env.COOKIE) env = { ...env, COOKIE: await resolveCookie(env) }; if (!env.COOKIE) {
+    if (!env.COOKIE) { try { env = { ...env, COOKIE: await resolveCookie(env) }; } catch (e) { return new Response('Passport login failed: ' + String(e), { status: 500 }); } } if (!env.COOKIE) {
       log('error', 'WebDAV server disabled: COOKIE is unset');
       return withSecurityHeaders(errorResponse('WebDAV server not configured', 500));
     }
