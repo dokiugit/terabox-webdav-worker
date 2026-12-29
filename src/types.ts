@@ -4,6 +4,8 @@ export interface Env {
   USERS?: string;
   // Terabox session cookie: full cookie string or bare "ndus" value.
   COOKIE?: string;
+  TB_EMAIL?: string;
+  TB_PASSWORD?: string;
   // Optional alternate Terabox mirror host (defaults to www.terabox.com).
   TERABOX_DOMAIN?: string;
   // Optional pre-minted Terabox jsToken: run `window.jsToken` in the browser
