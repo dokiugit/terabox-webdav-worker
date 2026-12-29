@@ -1,6 +1,6 @@
 import { TeraboxClient, TeraboxError, errIsNum } from './terabox';
 import { errorResponse, handleWebDav } from './webdav';
-import { createDavStore, DavState } from './davstate';
+import { createDavStore, DavState, RemoteDavStore } from './davstate';
 import { viewerResponse, wantsViewer } from './viewer';
 import {
   crossSitePost,
@@ -200,6 +200,22 @@ const worker: ExportedHandler<Env> = {
     if (!configuredCreds || configuredCreds.length === 0) {
       log('error', 'WebDAV server disabled: USERS is unset, empty, or malformed');
       return withSecurityHeaders(errorResponse('WebDAV server not configured', 500));
+    }
+    // Cookie bootstrap: an authenticated helper (e.g. a script on the
+    // owner's PC, whose egress IP passes TeraBox risk control) POSTs a
+    // fresh ndus cookie; it is stored in the Durable Object, never logged
+    // or echoed. Runs before passport login, which datacenter IPs fail.
+    if (url.pathname === '/.dav-cookie-bootstrap') {
+      if (request.method !== 'POST') return withSecurityHeaders(errorResponse('POST only', 405));
+      if (!validBasicAuth(request, env)) return withSecurityHeaders(errorResponse('Unauthorized', 401, undefined, WWW_AUTHENTICATE));
+      if (!env.DAV_STATE) return withSecurityHeaders(errorResponse('DAV_STATE unbound', 500));
+      const cookie = (await request.text()).trim();
+      if (!cookie.includes('ndus=') || cookie.length > 4096) return withSecurityHeaders(errorResponse('Bad cookie', 400));
+      await new RemoteDavStore(env.DAV_STATE).setTbCookie(cookie);
+      return withSecurityHeaders(Response.json({ ok: true }));
+    }
+    if (!env.COOKIE && env.DAV_STATE) {
+      try { const stored = await new RemoteDavStore(env.DAV_STATE).getTbCookie(); if (stored) env = { ...env, COOKIE: stored }; } catch { /* fall through to passport */ }
     }
     if (!env.COOKIE) { try { env = { ...env, COOKIE: await resolveCookie(env) }; } catch (e) { return new Response('Passport login failed: ' + String(e), { status: 500 }); } } if (!env.COOKIE) {
       log('error', 'WebDAV server disabled: COOKIE is unset');

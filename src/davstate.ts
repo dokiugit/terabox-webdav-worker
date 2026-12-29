@@ -923,6 +923,15 @@ export class RemoteDavStore implements DavStore, UploadStore {
   async delete(uploadId: string): Promise<void> {
     await this.call('/upload-delete', { uploadId });
   }
+
+  async getTbCookie(): Promise<string> {
+    const out = await this.call<{ cookie?: string }>('/tb-cookie-get', {});
+    return out.cookie ?? '';
+  }
+
+  async setTbCookie(cookie: string): Promise<void> {
+    await this.call('/tb-cookie-set', { cookie });
+  }
 }
 
 /* ------------------------------------------------------------------ */
@@ -1273,6 +1282,16 @@ export class DavState extends DurableObject {
           this.uploads.delete(body['uploadId'] as string);
           await this.persist('uploads');
           return Response.json({});
+        }
+        case '/tb-cookie-get': {
+          const cookie = (await this.ctx.storage.get<string>('tbCookie')) ?? '';
+          return Response.json({ cookie });
+        }
+        case '/tb-cookie-set': {
+          const cookie = String(body['cookie'] ?? '');
+          if (!cookie.includes('ndus=')) return new Response('bad cookie', { status: 400 });
+          await this.ctx.storage.put('tbCookie', cookie);
+          return Response.json({ ok: true });
         }
         default:
           return new Response('unknown route', { status: 404 });
