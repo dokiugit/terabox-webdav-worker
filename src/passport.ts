@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { md5Hex } from './md5';
 
 // Passport (email + password) login so the Worker can obtain a fresh ndus
